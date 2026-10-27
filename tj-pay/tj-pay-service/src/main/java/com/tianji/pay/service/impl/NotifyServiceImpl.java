@@ -35,6 +35,7 @@ import com.wechat.pay.contrib.apache.httpclient.notification.NotificationRequest
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -44,6 +45,7 @@ import java.util.Map;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "tj.pay.wx.enabled", havingValue = "true")
 public class NotifyServiceImpl implements INotifyService {
     private final CertificatesManager certificatesManager;
     private final WxPayProperties properties;
