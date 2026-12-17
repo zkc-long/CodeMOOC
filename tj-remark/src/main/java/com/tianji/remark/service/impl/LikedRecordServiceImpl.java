@@ -1,23 +1,23 @@
-//package com.tianji.remark.service.impl;
-//
-//import com.tianji.api.dto.remark.LikedTimesDTO;
-//import com.tianji.common.autoconfigure.mq.RabbitMqHelper;
-//import com.tianji.common.constants.MqConstants;
-//import com.tianji.common.utils.CollUtils;
-//import com.tianji.common.utils.StringUtils;
-//import com.tianji.common.utils.UserContext;
-//import com.tianji.remark.domain.dto.LikeRecordFormDTO;
-//import com.tianji.remark.domain.po.LikedRecord;
-//import com.tianji.remark.mapper.LikedRecordMapper;
-//import com.tianji.remark.service.ILikedRecordService;
-//import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-//import lombok.RequiredArgsConstructor;
-//import lombok.extern.slf4j.Slf4j;
-//import org.springframework.stereotype.Service;
-//
-//import java.util.List;
-//import java.util.Set;
-//import java.util.stream.Collectors;
+package com.tianji.remark.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.tianji.common.autoconfigure.mq.RabbitMqHelper;
+import com.tianji.common.constants.MqConstants;
+import com.tianji.common.utils.*;
+import com.tianji.remark.domain.dto.LikeRecordFormDTO;
+import com.tianji.remark.domain.dto.LikedTimesDTO;
+import com.tianji.remark.domain.po.LikedRecord;
+import com.tianji.remark.mapper.LikedRecordMapper;
+import com.tianji.remark.service.ILikedRecordService;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.core.AmqpTemplate;
+import org.springframework.stereotype.Service;
+import com.tianji.common.constants.MqConstants.*;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 //
 ///**
 // * <p>
@@ -27,12 +27,68 @@
 // * @author JasonYu
 // * @since 2025-09-26
 // */
-//@Slf4j
+@Slf4j
 //@Service
-//@RequiredArgsConstructor
-//public class LikedRecordServiceImpl extends ServiceImpl<LikedRecordMapper, LikedRecord> implements ILikedRecordService {
-//
-//    private final RabbitMqHelper rabbitMqHelper;
+@RequiredArgsConstructor
+public class LikedRecordServiceImpl extends ServiceImpl<LikedRecordMapper, LikedRecord> implements ILikedRecordService {
+
+    private final RabbitMqHelper rabbitMqHelper;
+//    private final AmqpTemplate amqpTemplate;
+
+    @Override
+    public void addLikeRecord(LikeRecordFormDTO dto) {
+        boolean success = dto.getLiked()? like(dto) : unlike(dto);
+        if(!success){
+            return;
+        }
+        Integer count = lambdaQuery()
+                .eq(LikedRecord::getBizId, dto.getBizId())
+                .count();
+
+        rabbitMqHelper.send(
+                Exchange.LIKE_RECORD_EXCHANGE,
+                StringUtils.format(Key.LIKED_TIMES_KEY_TEMPLATE, dto.getBizType()),
+                LikedTimesDTO.of(dto.getBizId(), count));
+    }
+
+    private boolean unlike(LikeRecordFormDTO dto) {
+        return remove(new QueryWrapper<LikedRecord>().lambda()
+                .eq(LikedRecord::getId, UserContext.getUser())
+                .eq(LikedRecord::getBizId, dto.getBizId())
+                .eq(LikedRecord::getBizType, dto.getBizType()));
+    }
+
+    private boolean like(LikeRecordFormDTO dto) {
+        Long user = UserContext.getUser();
+        Integer count = lambdaQuery()
+                .eq(LikedRecord::getUserId, user)
+                .eq(LikedRecord::getBizId, dto.getBizId())
+                .eq(LikedRecord::getBizType, dto.getBizType())
+                .count();
+        if(count > 0){
+            return false;
+        }
+        LikedRecord lk = BeanUtils.copyProperties(dto, LikedRecord.class);
+        save(lk);
+        return true;
+    }
+
+    @Override
+    public Set<Long> getLikesStatusByBizIds(List<Long> bizIds) {
+        Long user = UserContext.getUser();
+        lambdaQuery()
+                .in(LikedRecord::getBizId, bizIds)
+                .eq(LikedRecord::getUserId, user)
+                .list();
+        return list().stream().map(LikedRecord::getBizId).collect(Collectors.toSet());
+    }
+
+    @Override
+    public void readLikedTimesAndSendMessage(String bizType, int maxBizSize) {
+
+
+
+    }
 //
 //    /**
 //     * 点赞或取消赞
@@ -149,4 +205,5 @@
 //        likedRecord.setBizType(dto.getBizType());
 //        return this.save(likedRecord);
 //    }
-//}
+}
+

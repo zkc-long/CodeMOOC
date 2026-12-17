@@ -4,6 +4,7 @@ import com.tianji.api.client.course.CourseClient;
 import com.tianji.api.dto.course.CourseSearchDTO;
 import com.tianji.common.utils.BeanUtils;
 import com.tianji.common.utils.RandomUtils;
+import com.tianji.common.utils.UserContext;
 import com.tianji.search.domain.po.Course;
 import com.tianji.search.domain.vo.CourseVO;
 import com.tianji.search.repository.CourseRepository;
@@ -64,9 +65,18 @@ class CourseServiceImplTest {
 
     @Test
     void testLoadCourse() {
-        for (long i = 1549025085494521857L; i <= 1549025085494521857L; i++) {
+        UserContext.setUser(2L);
+        List<Long> courseIds = new ArrayList<>();
+        for (int i = 1; i <= 10; i++) {
+            courseIds.add((long) i);
+        }
+        courseIds.add(1549025085494521857L);
+        courseIds.add(1552558707325374467L);
+        courseIds.add(1589888774267072513L);
+        courseIds.add(1589905661084430337L);
+        for (Long courseId : courseIds) {
             // 1.根据id查询课程信息
-            CourseSearchDTO courseSearchDTO = courseClient.getSearchInfo(i);
+            CourseSearchDTO courseSearchDTO = courseClient.getSearchInfo(courseId);
             if (courseSearchDTO == null) {
                 return;
             }

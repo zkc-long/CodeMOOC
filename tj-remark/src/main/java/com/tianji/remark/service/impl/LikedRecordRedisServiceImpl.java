@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -74,11 +75,15 @@ public class LikedRecordRedisServiceImpl extends ServiceImpl<LikedRecordMapper, 
         //3.1.拼接key
         String likeBizKey = RedisConstants.LIKE_BIZ_KEY_PREFIX + dto.getBizId();
         //3.2.执行SCARD指令，统计总点赞数
-        Integer totalLikesNum = redisTemplate.opsForSet().size(likeBizKey).intValue();
+        long totalLikesNum = Objects.requireNonNull(redisTemplate.opsForSet().size(likeBizKey));
 
         //4.执行ZADD指令，采用zset结构缓存点赞的总数
         String likesTimesKey = RedisConstants.LIKES_TIMES_KEY_PREFIX + dto.getBizType();
-        redisTemplate.opsForZSet().add(likesTimesKey, dto.getBizId().toString(), totalLikesNum);
+        redisTemplate.opsForZSet().add(
+                likesTimesKey, // 业务类型
+                dto.getBizId().toString(), // 业务id
+                totalLikesNum
+        );
 
         /*//4.发送消息到mq
         String routingKey = StringUtils.format(MqConstants.Key.LIKED_TIMES_KEY_TEMPLATE, dto.getBizType());
@@ -115,6 +120,7 @@ public class LikedRecordRedisServiceImpl extends ServiceImpl<LikedRecordMapper, 
             StringRedisConnection src = (StringRedisConnection) connection;
             for (Long bizId : bizIds) {
                 String key = RedisConstants.LIKE_BIZ_KEY_PREFIX + bizId;
+        //      redis用于判断uid是否存在与set集合中命令
                 src.sIsMember(key, userId.toString());  //存进集合的结果是boolean类型，点过赞为true，没点过赞为false
             }
             return null;
@@ -199,6 +205,9 @@ public class LikedRecordRedisServiceImpl extends ServiceImpl<LikedRecordMapper, 
         //2.执行popmin命令(获取并移除)，从redis的zset结构中，按分数排序，取maxBizSize个业务点赞信息
         Set<ZSetOperations.TypedTuple<String>> typedTuples = redisTemplate
                 .opsForZSet().popMin(likesTimesKey, maxBizSize);
+        if(CollUtils.isEmpty(typedTuples)) {
+            return;
+        }
         for (ZSetOperations.TypedTuple<String> typedTuple : typedTuples) {
             String bizId = typedTuple.getValue();
             Double likedTimes = typedTuple.getScore();
