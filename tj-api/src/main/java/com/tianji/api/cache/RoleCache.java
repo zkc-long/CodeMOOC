@@ -5,6 +5,7 @@ import com.tianji.api.client.auth.AuthClient;
 import com.tianji.api.dto.auth.RoleDTO;
 import com.tianji.api.dto.user.UserDTO;
 import com.tianji.common.enums.UserType;
+import com.tianji.common.utils.CollUtils;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
@@ -15,7 +16,7 @@ public class RoleCache {
 
     public String getRoleName(Long roleId) {
         RoleDTO roleDTO = roleCaches.get(roleId, authClient::queryRoleById);
-        if (roleDTO == null) {
+        if (null == roleDTO) {
             return null;
         }
         return roleDTO.getName();
